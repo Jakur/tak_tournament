@@ -21,6 +21,14 @@ pub struct Tournament {
 }
 
 impl Tournament {
+    pub fn new(tournament: TournamentMeta, player: Vec<Player>, game: Vec<Game>) -> Self {
+        Self {
+            tournament,
+            player,
+            game,
+        }
+    }
+
     pub fn set_games_incomplete(&mut self) {
         for g in self.game.iter_mut() {
             g.played = 0;
@@ -72,12 +80,14 @@ impl Tournament {
                 self.tournament.generated,
             );
             self.game.push(game);
+            println!("{} vs. {}", pairing.white.name, pairing.black.name);
         }
     }
     pub fn output(&self) -> Result<()> {
         let f = BufWriter::new(
             OpenOptions::new()
                 .create(true)
+                .truncate(true)
                 .write(true)
                 .append(false)
                 .open("t.json")?,
@@ -103,6 +113,15 @@ impl Tournament {
             println!("{}: {score}", player.name);
         }
     }
+    pub fn next_pairing_kind(&self) -> crate::optimize::RoundType {
+        let round = self.tournament.generated - 1;
+        let num_matches = self.tournament.rounds.get(round).copied().unwrap_or(1);
+        if num_matches == 1 {
+            crate::optimize::RoundType::Single
+        } else {
+            crate::optimize::RoundType::Double
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -113,6 +132,17 @@ pub struct TournamentMeta {
     generated: usize, // This appears to be the index of the "next round" to be generated
 }
 
+impl TournamentMeta {
+    pub fn new(id: i32, name: String, rounds: Vec<usize>, generated: usize) -> Self {
+        Self {
+            id,
+            name,
+            rounds,
+            generated,
+        }
+    }
+}
+
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq, Clone)]
 pub struct Player {
     pub id: i32,
@@ -121,6 +151,14 @@ pub struct Player {
 }
 
 impl Player {
+    pub fn new(id: i32, name: String, disqualify: i8) -> Self {
+        Self {
+            id,
+            name,
+            disqualify,
+        }
+    }
+
     pub fn bye() -> Self {
         Player {
             id: crate::BYE_ID,
@@ -170,6 +208,9 @@ impl Game {
             round,
         }
     }
+    pub fn get_id(&self) -> i32 {
+        self.id
+    }
     pub fn p1(&self) -> i32 {
         self.p1_id
     }
@@ -187,7 +228,6 @@ impl Game {
     pub fn set_played(&mut self) {
         self.played = 1;
     }
-
     pub fn is_bye(&self) -> bool {
         self.p1_id == super::BYE_ID || self.p2_id == super::BYE_ID
     }

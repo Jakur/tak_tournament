@@ -13,12 +13,15 @@ use std::{
 use super::{SEED, Series, Tournament};
 
 const BAD: i64 = 1_000_000;
+const TOP_PLAYER_PENALTY: i64 = 1;
+const MULTIPLIER: i64 = 100;
 pub const BYE_ID: i32 = 0; // Backwards compatibility 
 
 pub fn optimize(tournament: &Tournament) -> Result<Series> {
     let rng = Xoshiro::seed_from_u64(SEED);
     let solver = SimulatedAnnealing::new_with_rng(100.0, rng)?;
-    let pairings = Pairings::initialize(&tournament, RoundType::Double);
+    let pairing_style = tournament.next_pairing_kind();
+    let pairings = Pairings::initialize(&tournament, pairing_style);
     let init_state = pairings.init_data.clone();
     let exec = Executor::new(pairings, solver)
         .timeout(std::time::Duration::from_secs(5))
@@ -40,16 +43,25 @@ impl<'a> History<'a> {
     }
 
     pub fn is_repeat(&self, game: &Pairing) -> bool {
-        let list = self.data.get(&game.white).unwrap();
-        list.iter().any(|g| g.has_player(&game.black))
+        if let Some(list) = self.data.get(&game.white) {
+            list.iter().any(|g| g.has_player(&game.black))
+        } else {
+            false
+        }
     }
     pub fn has_bye(&self, player: &Player) -> bool {
-        let list = self.data.get(player).unwrap();
-        list.iter().any(|g| g.is_bye())
+        if let Some(list) = self.data.get(player) {
+            list.iter().any(|g| g.is_bye())
+        } else {
+            false
+        }
     }
     pub fn get_score(&self, player: &Player) -> i32 {
-        let list = self.data.get(player).unwrap();
-        list.iter().fold(0, |acc, g| acc + g.score(player))
+        if let Some(list) = self.data.get(player) {
+            list.iter().fold(0, |acc, g| acc + g.score(player))
+        } else {
+            0
+        }
     }
     pub fn color_counts(&self) {
         todo!()
@@ -78,9 +90,19 @@ impl Pairing {
     }
 }
 
-enum RoundType {
+#[derive(Debug, Clone, Copy)]
+pub enum RoundType {
     Single,
     Double,
+}
+
+impl RoundType {
+    pub fn games(self) -> usize {
+        match self {
+            RoundType::Single => 1,
+            RoundType::Double => 2,
+        }
+    }
 }
 
 struct Pairings<'a> {
@@ -143,7 +165,7 @@ impl<'a> CostFunction for Pairings<'a> {
             }
             let white_score = self.history.get_score(&pairing.white);
             let black_score = self.history.get_score(&pairing.black);
-            badness += (white_score - black_score).pow(2) as i64;
+            badness += MULTIPLIER * ((white_score - black_score).pow(2) as i64);
         }
         // Check for double rounds including two of the same pairings
         if let RoundType::Double = self.style {
