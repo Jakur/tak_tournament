@@ -1,4 +1,5 @@
 use anyhow::{Result, anyhow};
+use once_cell::sync::OnceCell;
 pub use optimize::{BYE_ID, Pairing};
 pub use out::{Game, Player, Tournament};
 use serde::Deserialize;
@@ -9,12 +10,16 @@ use crate::out::TournamentMeta;
 mod optimize;
 mod out;
 mod playtak;
+mod rank;
 
 pub type Series = Vec<Pairing>;
 
 const SEED: u64 = u64::from_le_bytes(*b"archie25");
 const LAST_KNOWN_ID: u64 = 725_000;
 const GAMES_PER_SET: usize = 2;
+const RATING_LIST: &'static str = "ratings.json";
+
+static PLAYERS: OnceCell<Vec<String>> = OnceCell::new();
 
 #[derive(Deserialize, Debug)]
 struct Config {
@@ -40,7 +45,6 @@ struct Initial {
     id: i32,
     name: String,
     players: Vec<String>,
-    top_players: Vec<String>,
     rounds: Vec<usize>,
 }
 
@@ -52,6 +56,8 @@ fn main() -> Result<()> {
     let config_str = read_to_string("tournament.toml")?;
     let config: Config = toml::from_str(&config_str)?;
     let Config { init, manual } = config;
+
+    PLAYERS.set(init.players.clone()).unwrap();
 
     if mode == "pair" {
         let mut tournament = out::read_tournament_file(input_name)?;

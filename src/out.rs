@@ -92,7 +92,7 @@ impl Tournament {
                 .append(false)
                 .open("t.json")?,
         );
-        serde_json::to_writer(f, &self)?;
+        serde_json::to_writer_pretty(f, &self)?;
         Ok(())
     }
     pub fn unresolved(&mut self) -> impl Iterator<Item = &mut Game> {
@@ -114,7 +114,7 @@ impl Tournament {
         }
     }
     pub fn next_pairing_kind(&self) -> crate::optimize::RoundType {
-        let round = self.tournament.generated - 1;
+        let round = self.tournament.generated;
         let num_matches = self.tournament.rounds.get(round).copied().unwrap_or(1);
         if num_matches == 1 {
             crate::optimize::RoundType::Single

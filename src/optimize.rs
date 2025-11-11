@@ -1,3 +1,5 @@
+use crate::rank;
+
 use super::{Game, Player};
 use anyhow::Result;
 use argmin::core::{CostFunction, Executor};
@@ -13,7 +15,7 @@ use std::{
 use super::{SEED, Series, Tournament};
 
 const BAD: i64 = 1_000_000;
-const TOP_PLAYER_PENALTY: i64 = 1;
+const RANK_PENALTY: i64 = 1;
 const MULTIPLIER: i64 = 100;
 pub const BYE_ID: i32 = 0; // Backwards compatibility 
 
@@ -21,6 +23,7 @@ pub fn optimize(tournament: &Tournament) -> Result<Series> {
     let rng = Xoshiro::seed_from_u64(SEED);
     let solver = SimulatedAnnealing::new_with_rng(100.0, rng)?;
     let pairing_style = tournament.next_pairing_kind();
+    dbg!(&pairing_style);
     let pairings = Pairings::initialize(&tournament, pairing_style);
     let init_state = pairings.init_data.clone();
     let exec = Executor::new(pairings, solver)
@@ -152,6 +155,7 @@ impl<'a> CostFunction for Pairings<'a> {
     type Output = f64;
 
     fn cost(&self, param: &Self::Param) -> Result<Self::Output, argmin::core::Error> {
+        let num_players = crate::PLAYERS.get().unwrap().len() as i32;
         let mut badness = 0;
         for pairing in param.iter() {
             // Todo do not give double byes
@@ -166,6 +170,10 @@ impl<'a> CostFunction for Pairings<'a> {
             let white_score = self.history.get_score(&pairing.white);
             let black_score = self.history.get_score(&pairing.black);
             badness += MULTIPLIER * ((white_score - black_score).pow(2) as i64);
+
+            let rank_diff = rank::ranking_diff(&pairing.white.name, &pairing.black.name);
+            let ideal_rank_diff = num_players / 2; // Halfway
+            badness += RANK_PENALTY * (rank_diff - ideal_rank_diff).abs() as i64
         }
         // Check for double rounds including two of the same pairings
         if let RoundType::Double = self.style {
