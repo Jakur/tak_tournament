@@ -2,7 +2,7 @@ use std::{collections::HashMap, fs::OpenOptions, io::BufReader};
 
 use anyhow::Result;
 use serde::Deserialize;
-use serde_json::{Number, Value};
+use serde_json::Value;
 
 use once_cell::sync::Lazy;
 
@@ -18,8 +18,6 @@ pub fn ranking_diff(p1: &str, p2: &str) -> i32 {
     (r1 - r2).abs()
 }
 
-struct Rank {}
-
 #[derive(Deserialize, Debug)]
 struct Player {
     name: String,
@@ -27,20 +25,6 @@ struct Player {
     country: String, // It's actually an index, but someone made it a string.
     username: String,
     prov: u32, // Idk
-}
-
-#[derive(Deserialize, Debug)]
-struct Ratings {
-    ratings: Vec<Vec<Number>>,
-}
-
-impl Ratings {
-    fn last_rating(&self) -> f64 {
-        self.ratings
-            .last()
-            .and_then(|arr| arr[1].as_f64())
-            .unwrap_or(0.0)
-    }
 }
 
 pub fn read_rankings(f_name: &str, mut names: Vec<String>) -> Result<HashMap<String, usize>> {

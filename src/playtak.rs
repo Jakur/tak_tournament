@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::Tournament;
 
@@ -7,10 +7,10 @@ use anyhow::Result;
 use serde::Deserialize;
 
 // Game parameters
-const SIZE: usize = 7;
-const TIMER: u64 = 20 * 60;
+const SIZE: usize = 6;
+const TIMER: u64 = 900;
 const INC: u64 = 15;
-const EXTRA: u64 = 10 * 60;
+const EXTRA: u64 = 0;
 
 // Query parameters
 const LIMIT: usize = 25;
@@ -26,8 +26,10 @@ pub fn query(
     let mut last = u64::MAX;
     let mut page = 0;
     let mut counter = 0;
+    let playtak_ids = tournament.known_playtak_ids();
     while last > last_known_id {
-        let payload = do_request(page)?;
+        let mut payload = do_request(page)?;
+        payload.drop_known_games(&playtak_ids);
         counter = 0;
         last = payload.items.last().map(|x| x.id).unwrap_or(last);
         for game in tournament.unresolved() {
@@ -102,6 +104,12 @@ impl GameResult {
 #[derive(Debug, Deserialize)]
 struct PlaytakPayload {
     items: Vec<GameData>,
+}
+
+impl PlaytakPayload {
+    fn drop_known_games(&mut self, known: &HashSet<u64>) {
+        self.items.retain(|x| !known.contains(&x.id))
+    }
 }
 
 #[allow(dead_code)]

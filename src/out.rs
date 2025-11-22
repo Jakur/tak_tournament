@@ -1,5 +1,6 @@
 use crate::optimize::History;
 use anyhow::Result;
+use std::collections::HashSet;
 use std::default::Default;
 use std::fs::OpenOptions;
 use std::io::BufWriter;
@@ -27,6 +28,14 @@ impl Tournament {
             player,
             game,
         }
+    }
+
+    pub fn known_playtak_ids(&self) -> HashSet<u64> {
+        let mut out: HashSet<_> = Default::default();
+        for game in self.game.iter() {
+            out.extend(game.games.iter().map(|id| *id as u64))
+        }
+        out
     }
 
     pub fn set_games_incomplete(&mut self) {
