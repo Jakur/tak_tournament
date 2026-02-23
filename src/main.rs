@@ -5,8 +5,9 @@ pub use out::{Game, Player, Tournament};
 use serde::Deserialize;
 use std::{collections::HashMap, fs::read_to_string};
 
-use crate::out::TournamentMeta;
+use crate::{bracket_render::render_bracket, out::TournamentMeta};
 
+mod bracket_render;
 mod optimize;
 mod out;
 mod playtak;
@@ -14,8 +15,8 @@ mod rank;
 
 pub type Series = Vec<Pairing>;
 
-const SEED: u64 = u64::from_le_bytes(*b"archie25");
-const LAST_KNOWN_ID: u64 = 725_000;
+const SEED: u64 = u64::from_le_bytes(*b"nok2026B");
+const LAST_KNOWN_ID: u64 = 820_000;
 const GAMES_PER_SET: usize = 2;
 const RATING_LIST: &'static str = "ratings.json";
 
@@ -49,6 +50,8 @@ struct Initial {
 }
 
 fn main() -> Result<()> {
+    render_bracket().unwrap();
+    assert!(false);
     let args: Vec<String> = std::env::args().collect();
     let mode = args.get(1).ok_or_else(|| anyhow!("No argument input!"))?;
     let input_name = args.get(2).map_or("t.json", |v| v);

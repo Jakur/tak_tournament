@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>2025 September Intermediate Tournament</title>
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no">
+
+    <link rel="stylesheet" href="./style.css">
+</head>
+
+<body>
+    <div id="header">
+        <div id="logoContainer">
+            <div id="logo">
+                <a href="https://ustak.org">
+                    <img src="/flag/logo.png" height="100%">
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="wrapper">
+        <p>
+            Further information is
+            <a href="https://ustak.org/2025/september-intermediate/info/" target="_blank">here</a>. Individual game
+            results are
+            links to the game in ptn.ninja.
+        </p>
+        <p>
+            The individual group standings can be found here:
+            <a href="https://ustak.org/2025/september-intermediate/group1/"
+                style="display: inline-block; padding: 8px 16px; background-color: #063359; color: #FFFFFF; border: none; border-radius: 8px; font-size: 14px; text-decoration: none; text-align: center;">Group
+                1</a>
+            <a href="https://ustak.org/2025/september-intermediate/group2/"
+                style="display: inline-block; padding: 8px 16px; background-color: #063359; color: #FFFFFF; border: none; border-radius: 8px; font-size: 14px; text-decoration: none; text-align: center;">Group
+                2</a>
+            <a href="https://ustak.org/2025/september-intermediate/group3/"
+                style="display: inline-block; padding: 8px 16px; background-color: #063359; color: #FFFFFF; border: none; border-radius: 8px; font-size: 14px; text-decoration: none; text-align: center;">Group
+                3</a>
+            <a href="https://ustak.org/2025/september-intermediate/group4/"
+                style="display: inline-block; padding: 8px 16px; background-color: #063359; color: #FFFFFF; border: none; border-radius: 8px; font-size: 14px; text-decoration: none; text-align: center;">Group
+                4</a>
+        </p>
+
+
+        <h1 style="color:#16193b" ;="">2025 September Intermediate Tournament</h1>
+
+        <div class="tournament-container">
+            <div class="tournament-brackets">
+                {{#each bracket as |round|}}
+                <ul class="bracket bracket-3">
+                    <li class="round-item">
+                        <h3 class="round-header">{{round.title}}</h3>
+                    </li>
+                    <!-- Match Up Group 1-->
+                    {{#each round.data as |group|}}
+                    <li class="team-item">
+                        <!-- Player A -->
+                        <div class="border-bottom">
+                            <div class="flex space-between">
+                                <!-- Player -->
+                                <!-- append ' player-win' after radius for the first class if that player has won the matchup-->
+                                <div class="player flex border-top-left-radius {{group.p1.won}}"><a
+                                        href="https://ustak.org/ratings/player_{{group.p1.number}}.html" target="_blank"
+                                        title="{{group.p1.name}}"><img src="/flag/{{group.p1.flag}}.svg" class="flag"
+                                            title={{group.p1.country}}> {{group.p1.name}}</a>
+                                </div>
+                                <!-- Results -->
+                                <div>
+                                    <ul class="results">
+                                        {{#each group.g1 as |g| }}
+                                        <li class={{g.player_color}}>
+                                            <a href="https://playtak.com/games/{{g.id}}/ninjaviewer"
+                                                target="_blank">{{g.outcome}}</a>
+                                        </li>
+                                        {{/each}}
+                                        <li class="score border-top-right-radius" id="winner">4</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Player B -->
+                        <div>
+                            <div class="flex space-between">
+                                <!-- append ' player-win' after radius for the first class if that player has won the matchup-->
+                                <div class="player flex border-top-left-radius {{group.p2.won}}"><a
+                                        href="https://ustak.org/ratings/player_{{group.p2.number}}.html" target="_blank"
+                                        title="{{group.p2.name}}"><img src="/flag/{{group.p2.flag}}.svg" class="flag"
+                                            title={{group.p2.country}}> {{group.p2.name}}</a>
+                                </div>
+                                <!-- Results -->
+                                <div>
+                                    <ul class="results">
+                                        {{#each group.g2 as |g| }}
+                                        <li class={{g.player_color}}>
+                                            <a href="https://playtak.com/games/{{g.id}}/ninjaviewer"
+                                                target="_blank">{{g.outcome}}</a>
+                                        </li>
+                                        {{/each}}
+                                        <li class="score border-top-right-radius">4</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </li>
+                    {{/each}}
+                </ul>
+                {{/each}}
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>
