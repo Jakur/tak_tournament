@@ -1,4 +1,4 @@
-use anyhow::{Result, anyhow};
+use anyhow::{Result, anyhow, ensure};
 use once_cell::sync::OnceCell;
 pub use optimize::{BYE_ID, Pairing};
 pub use out::{Game, Player, Tournament};
@@ -45,6 +45,8 @@ struct Initial {
     id: i32,
     name: String,
     players: Vec<String>,
+    teams: Vec<Vec<String>>,
+    mcmahon: Vec<Vec<String>>,
     rounds: Vec<usize>,
 }
 
@@ -56,8 +58,13 @@ fn main() -> Result<()> {
     let config_str = read_to_string("tournament.toml")?;
     let config: Config = toml::from_str(&config_str)?;
     let Config { init, manual } = config;
-
-    PLAYERS.set(init.players.clone()).unwrap();
+    ensure!(
+        init.teams.len() == 0 || init.players.len() == 0,
+        "Please use one of players or teams, not both"
+    );
+    let mut players = init.players.clone();
+    players.extend(init.teams.iter().cloned().flatten());
+    PLAYERS.set(players).unwrap();
 
     if mode == "pair" {
         let mut tournament = out::read_tournament_file(input_name)?;
@@ -76,10 +83,8 @@ fn main() -> Result<()> {
             .map(|(a, b)| (b.name.clone(), *a))
             .collect();
         println!("Debug: Initial Count {}", tournament.unresolved().count());
-        let games_remaining =
-            playtak::query(LAST_KNOWN_ID, &player_map, GAMES_PER_SET, &mut tournament)?;
+        let games_remaining = playtak::query(LAST_KNOWN_ID, &player_map, &mut tournament)?;
         println!("Games Remaining: {}", games_remaining);
-        let required_games_per_set = tournament.next_pairing_kind().games();
         if games_remaining != 0 {
             for g in tournament.unresolved() {
                 println!(
@@ -100,9 +105,6 @@ fn main() -> Result<()> {
                             // Swap
                             g.add_game(0, res.s2, res.s1);
                         }
-                        if g.num_games() == required_games_per_set {
-                            g.set_played();
-                        }
                     }
                 }
             }
@@ -114,14 +116,33 @@ fn main() -> Result<()> {
         tournament.output()?;
         tournament.print_standings();
     } else if mode == "init" {
-        let players = init
-            .players
+        let mut mcmahon = HashMap::new();
+        for x in init.mcmahon {
+            if x.is_empty() {
+                continue;
+            }
+            let (first, rest) = x.split_first().expect("Multiple elements");
+            let score = first.parse().unwrap();
+            for r in rest {
+                mcmahon.insert(r.clone(), score);
+            }
+        }
+        let players = PLAYERS
+            .get()
+            .unwrap()
             .iter()
             .enumerate()
-            .map(|(i, name)| Player::new(i as i32 + 1, name.clone(), 0)) // Leave 0 for BYE
+            .map(|(i, name)| {
+                Player::new(
+                    i as i32 + 1,
+                    name.clone(),
+                    0,
+                    mcmahon.get(name).copied().unwrap_or(0),
+                )
+            }) // Leave 0 for BYE
             .collect();
         let meta = TournamentMeta::new(init.id, init.name, init.rounds, 0);
-        let tournament = Tournament::new(meta, players, Vec::new());
+        let tournament = Tournament::new(meta, players, Vec::new(), init.teams);
         tournament.output()?;
     } else {
         println!("Unknown mode: {}", mode);

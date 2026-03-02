@@ -19,15 +19,38 @@ pub struct Tournament {
     tournament: TournamentMeta,
     player: Vec<Player>,
     game: Vec<Game>,
+    teams: HashMap<String, Vec<String>>,
 }
 
 impl Tournament {
-    pub fn new(tournament: TournamentMeta, player: Vec<Player>, game: Vec<Game>) -> Self {
+    pub fn new(
+        tournament: TournamentMeta,
+        player: Vec<Player>,
+        game: Vec<Game>,
+        teams: Vec<Vec<String>>,
+    ) -> Self {
+        let mut new_teams: HashMap<_, _> = Default::default();
+        for val in teams.iter().cloned().flatten() {
+            for t in teams.iter() {
+                if t.contains(&val) {
+                    new_teams.insert(val, t.clone());
+                    break;
+                }
+            }
+        }
         Self {
             tournament,
             player,
             game,
+            teams: new_teams,
         }
+    }
+
+    pub fn shares_team(&self, p1: &Player, p2: &Player) -> bool {
+        self.teams
+            .get(&p1.name)
+            .map(|x| x.contains(&p2.name))
+            .unwrap_or(false)
     }
 
     pub fn known_playtak_ids(&self) -> HashSet<u64> {
@@ -157,14 +180,16 @@ pub struct Player {
     pub id: i32,
     pub name: String,   // Needs to be a Option to handle const expr for null
     pub disqualify: i8, // Should be a bool, but backwards compatibility
+    pub bonus: i32,
 }
 
 impl Player {
-    pub fn new(id: i32, name: String, disqualify: i8) -> Self {
+    pub fn new(id: i32, name: String, disqualify: i8, bonus: i32) -> Self {
         Self {
             id,
             name,
             disqualify,
+            bonus,
         }
     }
 
@@ -173,6 +198,7 @@ impl Player {
             id: crate::BYE_ID,
             name: String::from(""),
             disqualify: 1,
+            bonus: 0,
         }
     }
 }
@@ -233,6 +259,9 @@ impl Game {
         self.games.push(id);
         self.score1 += p1_score;
         self.score2 += p2_score;
+        if self.num_games() == crate::GAMES_PER_SET {
+            self.set_played();
+        }
     }
     pub fn set_played(&mut self) {
         self.played = 1;

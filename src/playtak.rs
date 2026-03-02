@@ -20,7 +20,6 @@ const SLEEP_MILLIS: u64 = 100;
 pub fn query(
     last_known_id: u64,
     player_map: &HashMap<i32, Player>,
-    games_per_set: usize,
     tournament: &mut Tournament,
 ) -> Result<usize> {
     let mut last = u64::MAX;
@@ -50,9 +49,6 @@ pub fn query(
                         (outcome.black_score(), outcome.white_score())
                     };
                     game.add_game(data.id as usize, s1, s2);
-                    if game.num_games() == games_per_set {
-                        game.set_played();
-                    }
                 }
             }
             counter += 1;

@@ -25,6 +25,7 @@ pub fn optimize(tournament: &Tournament) -> Result<Series> {
     let pairing_style = tournament.next_pairing_kind();
     dbg!(&pairing_style);
     let pairings = Pairings::initialize(&tournament, pairing_style);
+    dbg!(&pairings.history.get_score(&tournament.get_player(1)));
     let init_state = pairings.init_data.clone();
     let exec = Executor::new(pairings, solver)
         .timeout(std::time::Duration::from_secs(5))
@@ -61,9 +62,9 @@ impl<'a> History<'a> {
     }
     pub fn get_score(&self, player: &Player) -> i32 {
         if let Some(list) = self.data.get(player) {
-            list.iter().fold(0, |acc, g| acc + g.score(player))
+            list.iter().fold(0, |acc, g| acc + g.score(player)) + player.bonus
         } else {
-            0
+            player.bonus
         }
     }
     pub fn color_counts(&self) {
@@ -109,6 +110,7 @@ impl RoundType {
 }
 
 struct Pairings<'a> {
+    tournament: &'a Tournament,
     history: History<'a>,
     style: RoundType,
     init_data: Series,
@@ -141,6 +143,7 @@ impl<'a> Pairings<'a> {
             }
         };
         Self {
+            tournament,
             history: tournament.construct_history(),
             style,
             init_data,
@@ -167,13 +170,16 @@ impl<'a> CostFunction for Pairings<'a> {
             if self.history.is_repeat(pairing) {
                 badness += BAD;
             }
+            if self.tournament.shares_team(&pairing.white, &pairing.black) {
+                badness += BAD;
+            }
             let white_score = self.history.get_score(&pairing.white);
             let black_score = self.history.get_score(&pairing.black);
             badness += MULTIPLIER * ((white_score - black_score).pow(2) as i64);
 
-            let rank_diff = rank::ranking_diff(&pairing.white.name, &pairing.black.name);
-            let ideal_rank_diff = num_players / 2; // Halfway
-            badness += RANK_PENALTY * (rank_diff - ideal_rank_diff).abs() as i64
+            // let rank_diff = rank::ranking_diff(&pairing.white.name, &pairing.black.name);
+            // let ideal_rank_diff = num_players / 2; // Halfway
+            // badness += RANK_PENALTY * (rank_diff - ideal_rank_diff).abs() as i64
         }
         // Check for double rounds including two of the same pairings
         if let RoundType::Double = self.style {
