@@ -1,4 +1,8 @@
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    fs::OpenOptions,
+    io::Write,
+};
 
 use crate::Tournament;
 
@@ -22,6 +26,12 @@ pub fn query(
     player_map: &HashMap<i32, Player>,
     tournament: &mut Tournament,
 ) -> Result<usize> {
+    let mut q_log = std::io::BufWriter::new(
+        OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open("query_log.csv")?,
+    );
     let mut last = u64::MAX;
     let mut page = 0;
     let mut counter = 0;
@@ -49,6 +59,7 @@ pub fn query(
                         (outcome.black_score(), outcome.white_score())
                     };
                     game.add_game(data.id as usize, s1, s2);
+                    data.write_short(&mut q_log)?;
                 }
             }
             counter += 1;
@@ -131,6 +142,17 @@ struct GameData {
     rating_change_black: i16,
     extra_time_amount: u64,
     extra_time_trigger: u8,
+}
+
+impl GameData {
+    fn write_short<W: Write>(&self, w: &mut W) -> Result<()> {
+        writeln!(
+            w,
+            "{},{},{},{}",
+            self.player_white, self.player_black, self.result, self.id
+        )?;
+        Ok(())
+    }
 }
 
 fn do_request(page: usize) -> Result<PlaytakPayload> {

@@ -15,7 +15,7 @@ mod rank;
 pub type Series = Vec<Pairing>;
 
 const SEED: u64 = u64::from_le_bytes(*b"archie25");
-const LAST_KNOWN_ID: u64 = 725_000;
+const LAST_KNOWN_ID: u64 = 830_000;
 const GAMES_PER_SET: usize = 2;
 const RATING_LIST: &'static str = "ratings.json";
 
