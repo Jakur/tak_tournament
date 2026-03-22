@@ -1,4 +1,4 @@
-use crate::rank;
+use crate::{GAMES_PER_SET, rank};
 
 use super::{Game, Player};
 use anyhow::Result;
@@ -15,8 +15,9 @@ use std::{
 use super::{SEED, Series, Tournament};
 
 const BAD: i64 = 1_000_000;
-const RANK_PENALTY: i64 = 1;
+const RANK_PENALTY: i64 = 25;
 const MULTIPLIER: i64 = 100;
+const USE_COLORS: bool = true;
 pub const BYE_ID: i32 = 0; // Backwards compatibility 
 
 pub fn optimize(tournament: &Tournament) -> Result<Series> {
@@ -31,10 +32,23 @@ pub fn optimize(tournament: &Tournament) -> Result<Series> {
         .timeout(std::time::Duration::from_secs(5))
         .configure(|e| e.param(init_state));
     let solution = exec.run()?;
-    solution
+    let best = solution
         .state
         .best_param
-        .ok_or_else(|| anyhow::anyhow!("Bad State"))
+        .ok_or_else(|| anyhow::anyhow!("Bad State"));
+    if let Ok(best) = best.as_ref() {
+        let pairings = Pairings::initialize(&tournament, pairing_style);
+        dbg!(pairings.explicit_cost(best));
+    }
+    best
+}
+
+enum ColorPreference {
+    AbsoluteWhite,
+    AbsoluteBlack,
+    StrongWhite,
+    StrongBlack,
+    Mild,
 }
 
 pub struct History<'a> {
@@ -94,7 +108,7 @@ impl Pairing {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RoundType {
     Single,
     Double,
@@ -133,13 +147,15 @@ impl<'a> Pairings<'a> {
                     .collect()
             }
             RoundType::Double => {
-                let mut doubled = players.clone();
-                doubled.extend_from_slice(&players);
-                doubled.shuffle(&mut rng);
-                doubled
-                    .chunks(2)
-                    .map(|c| Pairing::new(c[0].clone(), c[1].clone()))
-                    .collect()
+                let white = players.clone();
+                let mut black = players.clone();
+                black.shuffle(&mut rng);
+                let pairings: Vec<_> = white
+                    .into_iter()
+                    .zip(black.into_iter())
+                    .map(|c| Pairing::new(c.0.clone(), c.1.clone()))
+                    .collect();
+                pairings
             }
         };
         Self {
@@ -150,6 +166,68 @@ impl<'a> Pairings<'a> {
             rng: Arc::new(Mutex::new(rng)),
         }
     }
+    fn explicit_cost(&self, param: &Series) -> Cost {
+        let mut cost = Cost::default();
+        let num_players = crate::PLAYERS.get().unwrap().len();
+        let mut pairing_groups = vec![0; num_players + 1];
+        let is_first_round = self.history.data.len() == 0;
+
+        for pairing in param.iter() {
+            // Todo do not give double byes
+            // Players cannot play themselves!
+            if pairing.white == pairing.black {
+                cost.critical += 100;
+            }
+            // The match should not feature the same two players as a previous round
+            if self.history.is_repeat(pairing) {
+                cost.critical += 1;
+            }
+            if self.tournament.shares_team(&pairing.white, &pairing.black) {
+                cost.critical += 1;
+            }
+            let white_score = self.history.get_score(&pairing.white);
+            let black_score = self.history.get_score(&pairing.black);
+            cost.sum_of_squared_dists += (white_score - black_score).pow(2) as i64;
+
+            if is_first_round && RANK_PENALTY != 0 {
+                let rating_group1 = rank::ranking_group(&pairing.white.name);
+                let rating_group2 = rank::ranking_group(&pairing.black.name);
+                let group = rating_group1 | rating_group2;
+                pairing_groups[pairing.white.id as usize] |= group;
+                pairing_groups[pairing.black.id as usize] |= group;
+            }
+        }
+        if let RoundType::Double = self.style {
+            if is_first_round && RANK_PENALTY != 0 {
+                for group in pairing_groups.iter().copied().skip(1) {
+                    // If the player (including themself) has not encountered all 3 rating groups, penalize
+                    if group != 0b111 {
+                        cost.rating_bracket += 1;
+                    }
+                }
+            }
+            // Check for double rounds including two of the same pairings
+            for i in 0..param.len() {
+                for j in i + 1..param.len() {
+                    let pairing1 = &param[i];
+                    let pairing2 = &param[j];
+                    if pairing2.has_player(&pairing1.white) && pairing2.has_player(&pairing1.black)
+                    {
+                        cost.critical += 1;
+                        break;
+                    }
+                }
+            }
+        }
+        cost
+    }
+}
+
+#[derive(Debug, Default)]
+struct Cost {
+    critical: i64,
+    sum_of_squared_dists: i64,
+    rating_bracket: i64,
 }
 
 impl<'a> CostFunction for Pairings<'a> {
@@ -158,43 +236,10 @@ impl<'a> CostFunction for Pairings<'a> {
     type Output = f64;
 
     fn cost(&self, param: &Self::Param) -> Result<Self::Output, argmin::core::Error> {
-        let num_players = crate::PLAYERS.get().unwrap().len() as i32;
-        let mut badness = 0;
-        for pairing in param.iter() {
-            // Todo do not give double byes
-            // Players cannot play themselves!
-            if pairing.white == pairing.black {
-                badness += 100 * BAD;
-            }
-            // The match should not feature the same two players as a previous round
-            if self.history.is_repeat(pairing) {
-                badness += BAD;
-            }
-            if self.tournament.shares_team(&pairing.white, &pairing.black) {
-                badness += BAD;
-            }
-            let white_score = self.history.get_score(&pairing.white);
-            let black_score = self.history.get_score(&pairing.black);
-            badness += MULTIPLIER * ((white_score - black_score).pow(2) as i64);
-
-            // let rank_diff = rank::ranking_diff(&pairing.white.name, &pairing.black.name);
-            // let ideal_rank_diff = num_players / 2; // Halfway
-            // badness += RANK_PENALTY * (rank_diff - ideal_rank_diff).abs() as i64
-        }
-        // Check for double rounds including two of the same pairings
-        if let RoundType::Double = self.style {
-            for i in 0..param.len() {
-                for j in i + 1..param.len() {
-                    let pairing1 = &param[i];
-                    let pairing2 = &param[j];
-                    if pairing2.has_player(&pairing1.white) && pairing2.has_player(&pairing1.black)
-                    {
-                        badness += BAD; // Repeat
-                        break;
-                    }
-                }
-            }
-        }
+        let cost = self.explicit_cost(param);
+        let badness = BAD * cost.critical
+            + MULTIPLIER * cost.sum_of_squared_dists
+            + RANK_PENALTY * cost.rating_bracket;
         Ok(badness as f64)
     }
 }
@@ -215,7 +260,7 @@ impl<'a> Anneal for Pairings<'a> {
 
             // This is not actually multi-threaded, so we can make a long critical section
             let mut rng = self.rng.lock().unwrap();
-            if rng.random_bool(0.5) {
+            if USE_COLORS && self.style != RoundType::Double && rng.random_bool(0.5) {
                 // Color Swap
                 let idx = rng.next_u32() as usize % out.len();
                 out[idx].swap_colors();

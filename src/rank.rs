@@ -18,6 +18,20 @@ pub fn ranking_diff(p1: &str, p2: &str) -> i32 {
     (r1 - r2).abs()
 }
 
+pub fn ranking_group(player: &str) -> u8 {
+    let len = RANKING.len();
+    let q1 = len / 3;
+    let q2 = q1 + q1;
+    let idx = *RANKING.get(player).unwrap_or(&len);
+    if idx < q1 {
+        0b1
+    } else if idx < q2 {
+        0b10
+    } else {
+        0b100
+    }
+}
+
 #[derive(Deserialize, Debug)]
 struct Player {
     name: String,
