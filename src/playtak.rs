@@ -38,9 +38,9 @@ pub fn query(
     let playtak_ids = tournament.known_playtak_ids();
     while last > last_known_id {
         let mut payload = do_request(page)?;
+        last = payload.items.last().map(|x| x.id).unwrap_or(last);
         payload.drop_known_games(&playtak_ids);
         counter = 0;
-        last = payload.items.last().map(|x| x.id).unwrap_or(last);
         for game in tournament.unresolved() {
             let p1 = player_map.get(&game.p1()).unwrap();
             let p2 = player_map.get(&game.p2()).unwrap();
